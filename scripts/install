@@ -1,0 +1,55 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if [[ $# -gt 1 || ( $# -eq 1 && "$1" != --restart-widget ) ]]; then
+  echo "Usage: scripts/install [--restart-widget]" >&2
+  exit 2
+fi
+product="$PWD/.build/Xcode/Build/Products/Release/Glance.app"
+destination="$HOME/Applications/Glance.app"
+legacy="$HOME/Applications/Dayview.app"
+scripts/verify-signing "$product"
+team() { codesign -dv --verbose=4 "$1" 2>&1 | sed -n 's/^TeamIdentifier=//p'; }
+identifier() { /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$1/Contents/Info.plist"; }
+signingTeam=$(team "$product")
+bundleID=$(identifier "$product")
+matches_product() {
+  [[ ! -L "$1" && -d "$1" && "$(team "$1")" == "$signingTeam" && "$(identifier "$1")" == "$bundleID" ]]
+}
+existing="$destination"
+widgetName=GlanceWidget
+if [[ -e "$destination" || -L "$destination" ]]; then
+  if ! matches_product "$destination"; then
+    echo 'A different app occupies the Glance install path. No changes made.' >&2
+    exit 1
+  fi
+  if matches_product "$legacy"; then
+    echo 'Both Glance and Dayview are installed. Keep one copy before updating.' >&2
+    exit 1
+  fi
+elif matches_product "$legacy"; then
+  existing="$legacy"
+  widgetName=DayviewWidget
+fi
+if pgrep -x Glance >/dev/null || pgrep -x Dayview >/dev/null; then
+  echo 'Quit the running Glance or Dayview app before installing.' >&2
+  exit 1
+fi
+mkdir -p "$HOME/Applications"
+staging=$(mktemp -d "$HOME/Applications/.glance.XXXXXXXX")
+ditto "$product" "$staging/Glance.app"
+codesign --verify --strict --deep "$staging/Glance.app"
+
+# Stop only this installation's previous widget, before the executable path changes.
+widget="$existing/Contents/PlugIns/$widgetName.appex/Contents/MacOS/$widgetName"
+if [[ "${1:-}" == --restart-widget && -x "$widget" ]]; then
+  for pid in $(pgrep -x "$widgetName" || true); do
+    if [[ "$(ps -p "$pid" -o comm= || true)" == "$widget" ]]; then
+      kill -TERM "$pid" 2>/dev/null || true
+    fi
+  done
+fi
+/usr/bin/swift scripts/replace-app.swift "$staging/Glance.app" "$existing" "$destination"
+rmdir "$staging"
+scripts/verify-signing "$destination"
+open "$destination"

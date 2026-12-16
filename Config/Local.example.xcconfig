@@ -1,0 +1,3 @@
+DEVELOPMENT_TEAM = YOURTEAMID
+DAYVIEW_ID = com.yourname.Glance
+CODE_SIGN_IDENTITY = Apple Development

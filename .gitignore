@@ -1,0 +1,44 @@
+# Xcode, SwiftPM and local build products
+.DS_Store
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+.omagy/
+*.app/
+*.appex/
+*.xcarchive/
+*.xcresult/
+*.dSYM/
+*.log
+*.dmg
+*.pkg
+*.zip
+
+# Local OAuth configuration, signing identities and profiles
+Config/*.json
+GoogleClient*.json
+Local.xcconfig
+*.local.xcconfig
+client_secret*
+credentials*.json
+token*.json
+.env
+.env.*
+!.env.example
+*.p12
+*.pfx
+*.p8
+*.pem
+*.key
+*.cer
+*.mobileprovision
+*.provisionprofile
+*.keychain
+*.keychain-db
+
+# Private schedules and local project notes
+schedule.json
+Library.json
+Interrupted.json
+/Calendar-Widget-macOS-Spec.md

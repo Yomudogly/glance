@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Verify both effective signatures without printing local identifiers."""
+from pathlib import Path
+import datetime
+import plistlib
+import subprocess
+import sys
+
+
+def require(condition, message):
+    if not condition:
+        raise SystemExit(message)
+
+
+def output(*args):
+    return subprocess.check_output(args, stderr=subprocess.DEVNULL)
+
+
+def verify(product, host):
+    info = plistlib.loads((product / 'Contents/Info.plist').read_bytes())
+    executable = 'Glance' if host else 'GlanceWidget'
+    require(info.get('CFBundleDisplayName') == 'Glance', 'Unexpected app or widget display name.')
+    require(info.get('CFBundleName') == executable and info.get('CFBundleExecutable') == executable,
+            'Unexpected product name or executable.')
+    signature = subprocess.run(['codesign', '-dv', '--verbose=4', product], capture_output=True, check=True, text=True)
+    lines = signature.stderr.splitlines()
+    require(any(line.startswith('Authority=Apple Development:') for line in lines), 'Expected Apple Development signing.')
+    team = next((line.split('=', 1)[1] for line in lines if line.startswith('TeamIdentifier=')), '')
+    require(len(team) == 10 and team.isalnum(), 'Missing signing team.')
+    group = info['DayviewGroup']
+    require(group.startswith(team + '.'), 'App Group is outside the signing team.')
+    entitlements = plistlib.loads(output('codesign', '-d', '--entitlements', '-', '--xml', product))
+    require(entitlements.get('com.apple.security.application-groups') == [group], 'Wrong signed group.')
+    require(entitlements.get('com.apple.security.app-sandbox') is True, 'App Sandbox missing.')
+    for capability in ['client', 'server']:
+        require(bool(entitlements.get('com.apple.security.network.' + capability)) == host,
+                'Unexpected network entitlements.')
+    if not host:
+        require(info['NSExtension']['NSExtensionPointIdentifier'] == 'com.apple.widgetkit-extension',
+                'Wrong extension point.')
+        require(not list(product.rglob('GoogleClient.json')), 'Configuration must remain host-only.')
+    profile = product / 'Contents/embedded.provisionprofile'
+    if profile.exists():
+        expiry = plistlib.loads(output('security', 'cms', '-D', '-i', profile))['ExpirationDate']
+        require(expiry.replace(tzinfo=datetime.timezone.utc) > datetime.datetime.now(datetime.timezone.utc),
+                'Embedded provisioning profile has expired.')
+        print(product.name, 'profile expires', expiry.date())
+    else:
+        print(product.name, 'has no embedded provisioning profile')
+    return team, group, info['CFBundleIdentifier']
+
+
+app = Path(sys.argv[1] if len(sys.argv) > 1 else '.build/Xcode/Build/Products/Release/Glance.app')
+subprocess.run(['codesign', '--verify', '--deep', '--strict', app], check=True)
+team, group, identifier = verify(app, True)
+extension = verify(app / 'Contents/PlugIns/GlanceWidget.appex', False)
+require(extension[:2] == (team, group), 'Team or shared group mismatch.')
+require(extension[2].startswith(identifier + '.'), 'Extension identifier does not extend the host identifier.')
+print('Verified Apple Development signatures, sandbox, team-prefixed group and host-only network access.')

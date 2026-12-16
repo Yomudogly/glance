@@ -1,0 +1,5 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if [[ "${1:-}" = test ]]; then CONFIGURATION=Debug; fi
+exec xcodebuild -project Glance.xcodeproj -scheme Glance -configuration "${CONFIGURATION:-Release}" -destination 'platform=macOS' -derivedDataPath "$PWD/.build/Xcode" "$@"

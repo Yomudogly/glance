@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+sourceFile="$SRCROOT/Config/GoogleClient.json"
+resourceDir="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
+destination="$resourceDir/GoogleClient.json"
+if [ -f "$sourceFile" ]; then
+    mkdir -p "$resourceDir"
+    /usr/bin/install -m 600 "$sourceFile" "$destination"
+elif [ -f "$destination" ]; then
+    # A rebuild without the ignored config must not retain a previous build’s client.
+    /bin/rm -f "$destination"
+fi

@@ -1,0 +1,28 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p .build
+testRoot=$(mktemp -d "$PWD/.build/install-test.XXXXXXXX")
+old="$testRoot/Dayview.app"
+new="$testRoot/Glance.app"
+staged="$testRoot/staged/Glance.app"
+mkdir -p "$testRoot/staged" "$old" "$new" "$staged"
+touch "$old/original" "$new/unrelated" "$staged/update"
+replace_app() { /usr/bin/swift scripts/replace-app.swift "$staged" "$1" "$new"; }
+if replace_app "$old" 2>/dev/null; then exit 1; fi
+[[ -f "$old/original" && -f "$new/unrelated" && -f "$staged/update" ]]
+mv "$new" "$testRoot/other.app"
+mv "$staged" "$testRoot/held.app"
+if replace_app "$old" 2>/dev/null; then exit 1; fi
+[[ -f "$old/original" && ! -e "$new" ]]
+mv "$testRoot/held.app" "$staged"
+replace_app "$old"
+[[ ! -e "$old" && -f "$new/update" && ! -e "$new/original" ]]
+mkdir "$staged"
+touch "$staged/next"
+replace_app "$new"
+[[ -f "$new/next" && ! -e "$new/update" ]]
+mv "$new" "$staged"
+replace_app "$new"
+[[ -f "$new/next" && ! -e "$staged" && -f "$testRoot/other.app/unrelated" ]]
+echo 'Glance install, migration, rollback, collision and update checks passed.'

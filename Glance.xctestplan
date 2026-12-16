@@ -1,0 +1,11 @@
+{
+  "configurations": [
+    {"id": "23CAE819-18AB-48C6-ABAD-9E58371DDACA", "name": "Local", "options": {}}
+  ],
+  "defaultOptions": {},
+  "testTargets": [
+    {"target": {"containerPath": "container:Packages/CalendarCore", "identifier":"CalendarCoreTests", "name":"CalendarCoreTests"}},
+    {"target": {"containerPath": "container:Packages/CalendarCore", "identifier":"DayviewServicesTests", "name":"DayviewServicesTests"}}
+  ],
+  "version": 1
+}
